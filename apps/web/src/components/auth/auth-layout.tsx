@@ -1,66 +1,37 @@
 import Link from "next/link";
-import Image from "next/image";
 import { Logo } from "./logo";
 
 interface AuthLayoutProps {
   children: React.ReactNode;
   title: string;
   subtitle?: string;
-  showImage?: boolean;
 }
 
-export function AuthLayout({
-  children,
-  title,
-  subtitle,
-  showImage = true,
-}: AuthLayoutProps) {
+export function AuthLayout({ children, title, subtitle }: AuthLayoutProps) {
   return (
-    <div className="min-h-screen flex">
-      {/* Left side - Form */}
-      <div className="flex-1 flex flex-col justify-center px-4 sm:px-6 lg:px-20 xl:px-24 py-12">
-        <div className="mx-auto w-full max-w-sm lg:max-w-md">
-          <div className="mb-10">
-            <Link href="/" className="inline-block">
-              <Logo />
-            </Link>
-          </div>
+    <main className="flex min-h-screen flex-col bg-white px-4 py-8 sm:px-6 sm:py-10">
+      <div className="my-auto mx-auto w-full max-w-lg">
+        <div className="mb-7 flex justify-center">
+          <Link href="/" aria-label="FixBari home" className="inline-flex">
+            <Logo size="lg" />
+          </Link>
+        </div>
 
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold text-gray-900">
-              <span className="text-primary">{title.split(" ")[0]}</span>{" "}
-              {title.split(" ").slice(1).join(" ")}
+        <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
+          <header className="mb-8 text-center">
+            <h1 className="text-3xl font-bold tracking-tight text-gray-900">
+              {title}
             </h1>
             {subtitle && (
-              <p className="mt-2 text-base text-gray-600">{subtitle}</p>
+              <p className="mt-2 text-sm leading-6 text-gray-600 sm:text-base">
+                {subtitle}
+              </p>
             )}
-          </div>
+          </header>
 
           {children}
-        </div>
+        </section>
       </div>
-
-      {/* Right side - Image */}
-      {showImage && (
-        <div className="hidden lg:flex lg:flex-1 bg-primary items-center justify-center relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-teal-950 via-teal-800 to-cyan-700" />
-          <div className="relative z-10 p-12 text-center">
-            <div className="w-full max-w-md mx-auto">
-              <div className="relative mx-auto h-96 w-80 overflow-hidden rounded-2xl border border-white/20 bg-white/10 shadow-2xl">
-                <Image src="/images/auth-worker.png" alt="FixBari home service professional" fill sizes="320px" className="object-cover" priority />
-              </div>
-            </div>
-            <div className="mt-8 text-white">
-              <h2 className="text-2xl font-bold mb-2">
-                Professional Services at Your Doorstep
-              </h2>
-              <p className="text-white/80">
-                Connect with skilled technicians for all your home services
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+    </main>
   );
 }
