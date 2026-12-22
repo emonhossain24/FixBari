@@ -1,13 +1,11 @@
-import { IsEmail, IsString, IsOptional, Matches } from "class-validator";
+import { IsEmail, IsString, MinLength, MaxLength } from "class-validator";
 
 export class LoginDto {
   @IsEmail()
   email: string;
 
   @IsString()
+  @MinLength(8)
+  @MaxLength(128)
   password: string;
-
-  @IsOptional()
-  @Matches(/^\d{6}$/)
-  otpCode?: string;
 }
