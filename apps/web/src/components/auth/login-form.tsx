@@ -40,7 +40,7 @@ export function LoginForm() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
       {error && (
-        <div className="p-4 rounded-lg bg-destructive/10 text-destructive text-sm border border-destructive/20">
+        <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
           {error}
         </div>
       )}
@@ -49,21 +49,23 @@ export function LoginForm() {
         <Input
           type="email"
           placeholder="Enter your email"
+          autoComplete="email"
           {...register("email")}
-          className="h-12 bg-gray-50 border-gray-200"
+          className="h-12 border-gray-200 bg-white"
         />
       </FormField>
 
       <FormField label="Password" error={errors.password?.message}>
         <PasswordInput
           placeholder="Enter your password"
+          autoComplete="current-password"
           {...register("password")}
-          className="h-12 bg-gray-50 border-gray-200"
+          className="h-12 border-gray-200 bg-white"
         />
       </FormField>
 
-      <div className="flex items-center justify-between">
-        <label className="flex items-center gap-2 text-sm cursor-pointer">
+      <div className="flex items-center justify-between gap-3">
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
           <input
             type="checkbox"
             {...register("rememberMe")}
@@ -73,7 +75,7 @@ export function LoginForm() {
         </label>
         <Link
           href="/forgot-password"
-          className="text-sm text-primary hover:underline font-medium"
+          className="text-sm font-medium text-primary hover:underline"
         >
           Forgot password?
         </Link>
@@ -81,22 +83,25 @@ export function LoginForm() {
 
       <Button
         type="submit"
-        className="w-full h-12 text-base font-semibold rounded-full"
+        className="h-12 w-full rounded-full text-base font-semibold"
         disabled={isSubmitting}
       >
         {isSubmitting ? "Signing in..." : "Log in"}
       </Button>
 
-      <p className="text-center text-xs text-gray-500 mt-6">
+      <p className="mt-6 text-center text-xs text-gray-500">
         By logging in, I agree to the{" "}
-        <Link href="/terms" className="text-primary font-semibold hover:underline">
+        <Link href="/terms" className="font-semibold text-primary hover:underline">
           Terms & Conditions
         </Link>
       </p>
 
-      <p className="text-center text-sm text-gray-600 mt-4">
+      <p className="mt-4 text-center text-sm text-gray-600">
         Don&apos;t have an account?{" "}
-        <Link href={redirect ? `/register?redirect=${encodeURIComponent(redirect)}` : "/register"} className="text-primary font-semibold hover:underline">
+        <Link
+          href={redirect ? `/register?redirect=${encodeURIComponent(redirect)}` : "/register"}
+          className="font-semibold text-primary hover:underline"
+        >
           Sign Up Now
         </Link>
       </p>

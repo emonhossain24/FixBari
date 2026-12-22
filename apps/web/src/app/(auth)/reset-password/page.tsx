@@ -12,7 +12,6 @@ export default function ResetPasswordPage() {
     <AuthLayout
       title="Reset Password"
       subtitle="Enter your new password below"
-      showImage={false}
     >
       <ResetPasswordForm />
     </AuthLayout>
