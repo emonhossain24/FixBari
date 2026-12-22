@@ -14,72 +14,70 @@ export function LoginForm() {
   const [healthDetails, setHealthDetails] = useState("");
   const [retryHealth, setRetryHealth] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<Record<string,string>>({});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const { login } = useAuth();
 
   useEffect(() => {
     let active = true;
-    const cancel = new AbortController();
+    const controller = new AbortController();
 
-    const warmAuthService = async () => {
+    async function checkAuthService() {
       setHealth("checking");
-      setHealthDetails("Checking the secure authentication service...");
-      for (let attempt = 0; attempt < 7 && active; attempt++) {
-        try {
-          const timeout = AbortSignal.timeout(22000);
-          const signal = AbortSignal.any([cancel.signal, timeout]);
-          const response = await fetch("/api/auth/health", {
-            cache: "no-store",
-            signal,
-          });
-          if (!active) return;
-          if (response.ok) {
-            setHealth("ready");
-            setHealthDetails("");
-            return;
-          }
-          const failure: { code?: string; message?: string } = await response.json().catch(() => ({}));
-          if (failure.code === "AUTH_NOT_CONFIGURED") {
-            setHealth("unavailable");
-            setHealthDetails("Authentication is not configured for this website. Contact the administrator.");
-            return;
-          }
-        } catch {
-          if (!active) return;
+      setHealthDetails("Checking the authentication service...");
+      try {
+        const signal = AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(28000),
+        ]);
+        const response = await fetch("/api/auth/health", {
+          cache: "no-store",
+          signal,
+        });
+        if (!active) return;
+
+        if (response.ok) {
+          setHealth("ready");
+          setHealthDetails("");
+          return;
         }
-        if (attempt < 6 && active) {
-          setHealthDetails("Preparing secure sign-in. Free hosting may need about a minute to start...");
-          await new Promise(resolve => setTimeout(resolve, 1200));
-        }
-      }
-      if (active) {
+
+        const failure: { code?: string; message?: string } =
+          await response.json().catch(() => ({}));
         setHealth("unavailable");
-        setHealthDetails("The authentication server did not respond. Please retry the connection.");
+        if (response.status === 429 || failure.code === "AUTH_SERVICE_RATE_LIMITED") {
+          setHealthDetails("The authentication service is temporarily rate-limited. Wait briefly before retrying. You can still submit your email and password.");
+        } else if (failure.code === "AUTH_NOT_CONFIGURED") {
+          setHealthDetails("Admin authentication is not configured. Contact the FixBari deployment administrator.");
+        } else {
+          setHealthDetails("The authentication service is temporarily unavailable. You can still try signing in.");
+        }
+      } catch {
+        if (!active) return;
+        setHealth("unavailable");
+        setHealthDetails("The authentication service did not respond. You can still try signing in.");
       }
-    };
-    void warmAuthService();
+    }
+
+    void checkAuthService();
     return () => {
       active = false;
-      cancel.abort();
+      controller.abort();
     };
   }, [retryHealth]);
 
-  const { login } = useAuth();
-
-  // Native FormData reads actual browser input values, including Brave/Chrome
-  // autofill that does not dispatch React onChange events.
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isSubmitting) return;
+
     const values = new FormData(event.currentTarget);
-    const candidate = {
+    const parsed = loginSchema.safeParse({
       email: String(values.get("email") || "").trim(),
       password: String(values.get("password") || ""),
-      otpCode: String(values.get("otpCode") || "").trim(),
       rememberMe: values.get("rememberMe") === "on",
-    };
-    const parsed = loginSchema.safeParse(candidate);
+    });
+
     if (!parsed.success) {
-      const issues: Record<string,string> = {};
+      const issues: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
         const key = String(issue.path[0] || "form");
         issues[key] ||= issue.message;
@@ -88,13 +86,13 @@ export function LoginForm() {
       setError("Please correct the highlighted fields and try again.");
       return;
     }
+
     setFieldErrors({});
     setError(null);
     setIsSubmitting(true);
     try {
-      // A health check should never block the actual sign-in attempt.
-      // The live login request itself is authoritative.
-      await login(parsed.data.email, parsed.data.password, parsed.data.otpCode);
+      // The health check is informational; the actual login request is authoritative.
+      await login(parsed.data.email, parsed.data.password);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed. Please try again.");
     } finally {
@@ -105,33 +103,40 @@ export function LoginForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-6" autoComplete="on">
       {health === "checking" && (
-        <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" aria-live="polite">
+        <div role="status" className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700" aria-live="polite">
           {healthDetails}
         </div>
       )}
       {health === "unavailable" && (
-        <div role="alert" className="space-y-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <div role="status" className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <p>{healthDetails}</p>
-          <button type="button" className="font-semibold underline underline-offset-2"
-            onClick={() => { setError(null); setRetryHealth(value => value + 1); }}>
-            Retry connection
+          <button
+            type="button"
+            className="font-semibold underline underline-offset-2"
+            onClick={() => {
+              setError(null);
+              setRetryHealth(value => value + 1);
+            }}
+          >
+            Retry connection check
           </button>
         </div>
       )}
       {error && (
-        <div className="p-4 rounded-lg bg-destructive/10 text-destructive text-sm border border-destructive/20">
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           {error}
         </div>
       )}
 
-      <FormField label="Email" error={fieldErrors.email}>
+      <FormField label="Admin email" error={fieldErrors.email}>
         <Input
           type="email"
-          placeholder="admin@example.com"
+          placeholder="emonhossain5081@gmail.com"
+          defaultValue="emonhossain5081@gmail.com"
           name="email"
           autoComplete="username"
           required
-          className="h-12 bg-gray-50 border-gray-200"
+          className="h-12 border-gray-200 bg-white"
         />
       </FormField>
 
@@ -141,16 +146,12 @@ export function LoginForm() {
           name="password"
           autoComplete="current-password"
           required
-          className="h-12 bg-gray-50 border-gray-200"
+          className="h-12 border-gray-200 bg-white"
         />
       </FormField>
 
-      <FormField label="Authenticator code (if 2FA enabled)" error={fieldErrors.otpCode}>
-        <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit code" name="otpCode" pattern="[0-9]{6}" className="h-12 bg-gray-50 border-gray-200" />
-      </FormField>
-
       <div className="flex items-center justify-between">
-        <label className="flex items-center gap-2 text-sm cursor-pointer">
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
           <input
             type="checkbox"
             name="rememberMe"
@@ -158,26 +159,18 @@ export function LoginForm() {
           />
           <span className="text-gray-600">Remember me</span>
         </label>
-        <Link
-          href="/forgot-password"
-          className="text-sm text-primary hover:underline font-medium"
-        >
+        <Link href="/forgot-password" className="text-sm font-medium text-primary hover:underline">
           Forgot password?
         </Link>
       </div>
 
       <p className="text-xs leading-5 text-gray-600" role="note">
-        Admin access is invitation-only. Use the email and password of an account
-        explicitly assigned the ADMIN role; a customer signup does not grant admin
-        permissions. If you forgot your password, use the secure reset link above.
-        Never share your password or authenticator code with anyone.
+        Admin sign-in uses the authorized Admin email and password only. No email OTP
+        or authenticator code is required. Customer and Technician accounts cannot
+        access the Admin Portal.
       </p>
 
-      <Button
-        type="submit"
-        className="w-full h-12 text-base font-semibold"
-        disabled={isSubmitting}
-      >
+      <Button type="submit" className="h-12 w-full text-base font-semibold" disabled={isSubmitting}>
         {isSubmitting ? "Signing in..." : "Sign in to Admin"}
       </Button>
     </form>

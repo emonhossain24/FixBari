@@ -1,43 +1,39 @@
-# FixBari — Admin owner setup and customer booking acceptance checklist
+# FixBari — Admin, Customer and Technician authentication
 
-## Important: no preset admin credentials
-There is no safe universal or hardcoded admin password. The owner supplies an email address to the trusted deployment operator **through a private channel**, not a public GitHub issue or repository file. A privileged account must be explicitly provisioned in the backend as `ADMIN` and verified as active. Public sign-up must always create `CUSTOMER`, never `ADMIN`.
+## Owner Admin identity
+The designated owner Admin email is `emonhossain5081@gmail.com`. Public signup cannot claim this address or grant the `ADMIN` role.
 
-An operator should create the first admin using an audited, one-time, environment-restricted bootstrap or a protected database administration procedure. The bootstrap must reject an already configured owner, must not log credentials or temporary reset tokens, and must be disabled after setup. Do not put passwords, password hashes, admin email allowlists that bypass authorization, or seed credentials into Git.
+The first owner account is provisioned once through `POST /api/auth/owner/initialize` (the public `/owner-setup` page). The backend requires a private `OWNER_SETUP_SECRET` with at least 32 characters. Generate one with:
 
-## Owner's first login
-1. Open the separately deployed **Admin** application and choose Sign in. The admin app is an independent Next.js app (`apps/admin`, development port 3010), not a special user-facing customer registration page.
-2. Enter the email address associated with a provisioned `ADMIN` account.
-3. Set an initial password using a **single-use, expiring** invitation/password setup flow delivered through verified private email. If SMTP or this provisioning flow is not configured, do not claim that self-service onboarding works.
-4. Log in with that password. If MFA is enabled, enter the current 6-digit authenticator code. Enroll MFA through authenticated setup and confirmation and retain recovery procedures in a secure private location.
-5. Confirm `GET /api/auth/me` identifies the current user as an active `ADMIN`; confirm a customer or technician cannot open any admin data or mutation API.
+```bash
+openssl rand -hex 32
+```
 
-**Security note:** The repository currently uses client-side token storage and cookie synchronization. A production launch should replace browser-readable long-lived credentials with a hardened HttpOnly/Secure/SameSite session design, plus server-side permission checks, request forgery protection where applicable, expiry, rotation and revocation. Validate 2FA at the actual login/session boundary.
+Set that value only in the authentication service's private environment (Render), never in GitHub, Vercel client variables, browser code or a public issue. The setup form lets the owner choose their password. If the reserved owner email already exists as a Customer/Technician, the one-time bootstrap promotes that same record, revokes old sessions and sets the new Admin password. It refuses to run after an Admin already exists.
 
-## Admin functions: verification matrix
-- Catalog: add/update/deactivate categories, services, approved prices and descriptions; validate server-side permissions.
-- Bookings: review new orders, assign approved technicians, track state history, cancel with reason, inspect customer-owned data only as needed.
-- Users: view minimally necessary account directory, suspend/reactivate users, protect own and last-owner accounts; audit changes.
-- Technicians: manage application, verification, availability and approved assignments.
-- Requests and quotations: triage customer requests, compare technician offers, maintain an auditable status timeline.
-- Payments: only show verified gateway settlements; never mark unpaid transactions paid based on a return URL; refunds remain pending until provider confirmation.
-- Admin management: invite authorized admin users with granular permissions, 2FA and audit logs. The database currently has only `CUSTOMER`, `TECHNICIAN`, `ADMIN` roles, so granular admin-to-admin permissions must not be claimed without a separate implementation.
-- Settings and CMS: server-backed changes only, explicit input validation, image/file access authorization and change history.
-- Dashboard: analytics based on real orders and reconciled money, not preview/example figures.
+## Normal login rules
+- **Admin:** owner/admin email + password only. No email OTP or authenticator code is requested. Server-side role checks still require the account to be active and have role `ADMIN`.
+- **Customer:** customer email + password. Public registration creates a `CUSTOMER` account; email OTP is not part of the password signup/login flow.
+- **Technician:** technicians created by Admin can sign in immediately with their email/password. Their profile starts as `PENDING` and cannot receive jobs until Admin verifies it. Public technician signup creates a Customer account plus a pending application; after Admin approval, the role becomes `TECHNICIAN` and the applicant signs in again through the Technician Portal.
+- **Admin-created accounts:** the Admin Users page can create Customer or Technician accounts. It cannot create another Admin; only the one-time owner bootstrap can create the first Admin.
+
+Login throttling remains enabled to reduce password-guessing attempts. Removing OTP does not remove password checks, HTTPS, account-active checks or server-side role authorization.
+
+## Deployment notes
+The three Vercel applications use the shared authentication backend through their server-side `AUTH_SERVICE_ORIGIN`. The backend is hosted separately on Render. A successful frontend deployment does not prove that Render or its database is healthy. Verify `GET /api/auth/health` through each Vercel application after backend deployment. A `429` indicates an upstream rate limit; a `502` indicates the upstream did not return the expected JSON API response.
 
 ## Customer-to-booking acceptance test
-1. Create a new CUSTOMER with normal signup. Check duplicate email, invalid fields and password handling.
-2. Sign in, sign out, reload, refresh expired tokens and reset a forgotten password. Test Google sign-in only after actual OAuth setup.
-3. Browse categories and view the actual selected service details, inclusions, availability, indicative price, and quotation requirements.
-4. Choose date, time, service address and package; submit a booking exactly once. Validate errors and prevent duplicated submissions.
-5. Receive a persistent booking ID **only after the orders service confirms it**. Verify customer sees the same order after refresh and a second login.
-6. For COD, keep payment pending until cash is actually collected and reconciled. For online payment, start a real sandbox session and verify callback authenticity, amount, transaction ID and currency.
-7. Verify admin can view and assign the order only to an approved technician. Technician can see only assigned jobs.
-8. Verify customer, technician and admin see consistent state transitions, cancellation, completion, receipts and support/dispute information. Refunds require provider reconciliation.
-9. Confirm non-admin access to every admin page and API returns 401/403. Test direct API calls, not merely hidden buttons.
-10. Repeat on mobile and desktop, including slow network, interrupted requests, duplicate clicks and stale sessions.
+1. Create a Customer using the public registration form; verify a persisted account is returned.
+2. Sign in with that Customer email/password, reload, refresh the session and sign out.
+3. Submit a Technician application from public signup; verify it remains pending in the Customer account.
+4. Approve the application in Admin. Confirm the role changes to `TECHNICIAN`, old sessions are revoked and the applicant can sign in to the Technician Portal.
+5. Create a Technician from Admin Users; confirm the technician can sign in but cannot accept jobs while verification is pending.
+6. Verify Admin can mark a technician `VERIFIED`; only verified and available technicians may accept new jobs.
+7. Confirm Customer and Technician accounts receive 401/403 from Admin-only pages and APIs.
+8. Create a booking, verify the persistent booking ID, assign only a verified technician, and test status changes, cancellation and payment reconciliation.
 
-## Known launch blockers (do not mark as completed based on UI alone)
-The repository's known-gaps documentation records incomplete production 2FA, SMTP/provider configuration, live OAuth, payment sandbox verification, fully integrated V1/V2 screens, and authenticated cross-service browser tests. The offline preview is localStorage-based, **not** proof of live bookings or payments.
-
-Source references: `README.md`, `docs/KNOWN_GAPS.md`, `docs/FEATURE_IMPLEMENTATION_MATRIX.md`, `services/auth/src/modules/auth/auth.controller.ts`, `apps/admin/src/contexts/auth-context.tsx`.
+## Security and operational caveats
+- Never commit owner passwords, password hashes, setup secrets, reset tokens or backend credentials.
+- Admin, Customer and Technician role checks must be tested at the API boundary, not only by hiding navigation.
+- Email delivery, password-reset delivery, OAuth and payment settlement require separate provider configuration. They are not required for normal email/password login.
+- Browser-readable token storage is a known hardening item; production should move to HttpOnly/Secure/SameSite sessions with appropriate CSRF protection, expiry, rotation and revocation.

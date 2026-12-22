@@ -21,6 +21,22 @@ interface AuthContextType extends AuthState {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+function requireTechnician(user: User) {
+  if (user.role === "TECHNICIAN") return;
+
+  if (user.technicianApplicationStatus === "PENDING") {
+    throw new Error(
+      "Your technician application is waiting for Admin approval. You can sign in to the Technician Portal after it is approved."
+    );
+  }
+  if (user.technicianApplicationStatus === "REJECTED") {
+    throw new Error(
+      "Your technician application was not approved. Please contact FixBari Admin for assistance."
+    );
+  }
+  throw new Error("Access denied. Technician accounts only.");
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AuthState>({
     user: null,
@@ -50,24 +66,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const token = storage.getAccessToken();
       const storedUser = storage.getUser();
 
-      // Sync cookie with localStorage to prevent middleware/client mismatch
-      if (token) {
-        storage.setAccessToken(token);
-      }
+      if (token) storage.setAccessToken(token);
 
       if (token && storedUser) {
         try {
           const user = (await authApi.me(token)) as User;
-
-          // Check if user is a technician
           if (user.role !== "TECHNICIAN") {
             storage.clearAuth();
             setState({ user: null, isAuthenticated: false, isLoading: false });
             return;
           }
 
-          // Sync technician profile on session init (for existing users)
-          jobsApi.syncProfile(
+          // Keep the profile synchronized without changing verification status.
+          void jobsApi.syncProfile(
             {
               firstName: user.firstName,
               lastName: user.lastName,
@@ -76,11 +87,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             token
           ).catch(() => {});
 
-          setState({
-            user,
-            isAuthenticated: true,
-            isLoading: false,
-          });
+          setState({ user, isAuthenticated: true, isLoading: false });
         } catch {
           const refreshed = await refreshSession();
           if (!refreshed) {
@@ -96,18 +103,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   setState({ user: null, isAuthenticated: false, isLoading: false });
                   return;
                 }
-                setState({
-                  user,
-                  isAuthenticated: true,
-                  isLoading: false,
-                });
+                setState({ user, isAuthenticated: true, isLoading: false });
               } catch {
                 storage.clearAuth();
-                setState({
-                  user: null,
-                  isAuthenticated: false,
-                  isLoading: false,
-                });
+                setState({ user: null, isAuthenticated: false, isLoading: false });
               }
             }
           }
@@ -117,40 +116,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    initAuth();
+    void initAuth().catch(() => {
+      storage.clearAuth();
+      setState({ user: null, isAuthenticated: false, isLoading: false });
+    });
   }, [refreshSession]);
 
   const login = useCallback(
     async (email: string, password: string) => {
       const response = (await authApi.login(email, password)) as LoginResponse;
-
-      // Check if user is a technician
-      if (response.user.role !== "TECHNICIAN") {
-        throw new Error("Access denied. Technician accounts only.");
-      }
+      requireTechnician(response.user);
 
       storage.setAccessToken(response.accessToken);
       storage.setRefreshToken(response.refreshToken);
       storage.setUser(response.user);
 
-      // Sync technician profile to orders service (fire and forget)
-      jobsApi.syncProfile(
+      void jobsApi.syncProfile(
         {
           firstName: response.user.firstName,
           lastName: response.user.lastName,
           phone: response.user.phone,
         },
         response.accessToken
-      ).catch(() => {
-        // Silently ignore sync errors - profile will be created on next login
-      });
+      ).catch(() => {});
 
       setState({
         user: response.user,
         isAuthenticated: true,
         isLoading: false,
       });
-
       router.push("/");
     },
     [router]
@@ -158,34 +152,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const register = useCallback(
     async (data: RegisterData) => {
-      // Always register as technician
       const response = (await authApi.register({
         ...data,
         role: "TECHNICIAN",
       })) as LoginResponse;
 
+      // Public technician registration is an application, not instant approval.
+      // The customer site owns the application-status page and session.
+      if (response.user.role !== "TECHNICIAN") {
+        throw new Error(
+          "Your technician application was submitted. Track its approval from the Customer Website; Technician Portal access starts after approval."
+        );
+      }
+
       storage.setAccessToken(response.accessToken);
       storage.setRefreshToken(response.refreshToken);
       storage.setUser(response.user);
-
-      // Sync technician profile to orders service (fire and forget)
-      jobsApi.syncProfile(
-        {
-          firstName: response.user.firstName,
-          lastName: response.user.lastName,
-          phone: response.user.phone,
-        },
-        response.accessToken
-      ).catch(() => {
-        // Silently ignore sync errors - profile will be created on next login
-      });
-
       setState({
         user: response.user,
         isAuthenticated: true,
         isLoading: false,
       });
-
       router.push("/");
     },
     [router]
@@ -198,9 +185,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   return (
-    <AuthContext.Provider
-      value={{ ...state, login, register, logout, refreshSession }}
-    >
+    <AuthContext.Provider value={{ ...state, login, register, logout, refreshSession }}>
       {children}
     </AuthContext.Provider>
   );

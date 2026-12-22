@@ -13,7 +13,7 @@ import { storage } from "@/lib/storage";
 import type { User, AuthState, LoginResponse } from "@/types/auth";
 
 interface AuthContextType extends AuthState {
-  login: (email: string, password: string, otpCode?: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
   logout: () => void;
   refreshSession: () => Promise<boolean>;
 }
@@ -49,27 +49,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const token = storage.getAccessToken();
       const storedUser = storage.getUser();
 
-      // Sync cookie with localStorage to prevent middleware/client mismatch
-      if (token) {
-        storage.setAccessToken(token);
-      }
+      if (token) storage.setAccessToken(token);
 
       if (token && storedUser) {
         try {
           const user = (await authApi.me(token)) as User;
-
-          // Check if user is an admin
           if (user.role !== "ADMIN") {
             storage.clearAuth();
             setState({ user: null, isAuthenticated: false, isLoading: false });
             return;
           }
-
-          setState({
-            user,
-            isAuthenticated: true,
-            isLoading: false,
-          });
+          setState({ user, isAuthenticated: true, isLoading: false });
         } catch {
           const refreshed = await refreshSession();
           if (!refreshed) {
@@ -85,18 +75,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                   setState({ user: null, isAuthenticated: false, isLoading: false });
                   return;
                 }
-                setState({
-                  user,
-                  isAuthenticated: true,
-                  isLoading: false,
-                });
+                setState({ user, isAuthenticated: true, isLoading: false });
               } catch {
                 storage.clearAuth();
-                setState({
-                  user: null,
-                  isAuthenticated: false,
-                  isLoading: false,
-                });
+                setState({ user: null, isAuthenticated: false, isLoading: false });
               }
             }
           }
@@ -106,8 +88,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    // A browser storage exception or unexpected API response must never
-    // strand the public Admin Login behind the initial loading state.
     void initAuth().catch(() => {
       try { storage.clearAuth(); } catch { /* storage may be disabled */ }
       setState({ user: null, isAuthenticated: false, isLoading: false });
@@ -115,10 +95,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshSession]);
 
   const login = useCallback(
-    async (email: string, password: string, otpCode?: string) => {
-      const response = (await authApi.login(email, password, otpCode)) as LoginResponse;
-
-      // Check if user is an admin
+    async (email: string, password: string) => {
+      const response = (await authApi.login(email, password)) as LoginResponse;
       if (response.user.role !== "ADMIN") {
         throw new Error("Access denied. Admin accounts only.");
       }
@@ -126,30 +104,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       storage.setAccessToken(response.accessToken);
       storage.setRefreshToken(response.refreshToken);
       storage.setUser(response.user);
-
       setState({
         user: response.user,
         isAuthenticated: true,
         isLoading: false,
       });
-
       router.push("/");
     },
     [router]
   );
 
   const logout = useCallback(() => {
-    const refreshToken=storage.getRefreshToken();
-    if (refreshToken) void authApi.logout(refreshToken).catch(() => { /* local logout still proceeds if offline */ });
+    const refreshToken = storage.getRefreshToken();
+    if (refreshToken) {
+      void authApi.logout(refreshToken).catch(() => {
+        // Local logout still proceeds if the backend is offline.
+      });
+    }
     storage.clearAuth();
     setState({ user: null, isAuthenticated: false, isLoading: false });
     router.push("/login");
   }, [router]);
 
   return (
-    <AuthContext.Provider
-      value={{ ...state, login, logout, refreshSession }}
-    >
+    <AuthContext.Provider value={{ ...state, login, logout, refreshSession }}>
       {children}
     </AuthContext.Provider>
   );

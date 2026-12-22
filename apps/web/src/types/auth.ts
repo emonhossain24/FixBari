@@ -10,6 +10,7 @@ export interface User {
   phone?: string;
   avatar?: string;
   emailVerified: boolean;
+  technicianApplicationStatus?: "PENDING" | "APPROVED" | "REJECTED" | string;
 }
 
 export interface AuthTokens {
