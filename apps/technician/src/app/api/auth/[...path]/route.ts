@@ -68,7 +68,7 @@ async function proxy(request: NextRequest, context: RouteContext) {
   const method = request.method;
   const hasBody = method !== "GET" && method !== "HEAD";
   const isHealthCheck = method === "GET" && path.length === 1 && path[0] === "health";
-  const maxAttempts = isHealthCheck ? 3 : 1;
+  const maxAttempts = isHealthCheck ? 2 : 1;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
@@ -84,7 +84,7 @@ async function proxy(request: NextRequest, context: RouteContext) {
         body: hasBody ? await request.arrayBuffer() : undefined,
         redirect: "manual",
         cache: "no-store",
-        signal: AbortSignal.timeout(isHealthCheck ? 18000 : 30000),
+        signal: AbortSignal.timeout(isHealthCheck ? 12000 : 30000),
       });
 
       const type = upstream.headers.get("content-type") || "";
@@ -108,7 +108,7 @@ async function proxy(request: NextRequest, context: RouteContext) {
         attempt < maxAttempts &&
         (upstream.status >= 500 || isRedirect || !isJson);
       if (retryHealth) {
-        await pause(4000);
+        await pause(2500);
         continue;
       }
 
