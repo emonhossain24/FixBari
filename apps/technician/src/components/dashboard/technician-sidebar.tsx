@@ -22,6 +22,7 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
+import { Logo } from "@/components/auth/logo";
 
 const mainNavItems = [
   {
@@ -166,16 +167,13 @@ export function TechnicianSidebar() {
         className={`p-4 border-b border-slate-200 ${isCollapsed ? "px-2" : ""}`}
       >
         <div className="flex items-center justify-between">
-          {!isCollapsed ? (
-            <div className="flex items-center gap-3">
-              <span aria-hidden="true" className="w-10 h-10 rounded-xl bg-amber-500 text-white font-bold inline-flex items-center justify-center">FB</span>
-              <div>
-                <h1 className="font-bold text-slate-900">FixBari</h1>
-                <p className="text-xs text-slate-500">Technician Portal</p>
-              </div>
-            </div>
+          {isCollapsed ? (
+            <Logo size="sm" iconOnly />
           ) : (
-            <span aria-label="FixBari" className="w-10 h-10 rounded-xl bg-amber-500 text-white font-bold inline-flex items-center justify-center">FB</span>
+            <div className="flex flex-col items-start gap-0.5">
+              <Logo size="sm" />
+              <p className="pl-1 text-xs text-slate-500">Technician Portal</p>
+            </div>
           )}
           <button
             onClick={() => setIsCollapsed(!isCollapsed)}
