@@ -90,7 +90,7 @@ export function RegisterForm() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
       {authAvailability === "offline" && (
-        <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div role="alert" className="rounded-lg border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
           <p>
             Account creation is temporarily unavailable because the authentication service is not connected.
             No account has been created and no password has been saved. Please try again once the service is restored.
@@ -98,7 +98,7 @@ export function RegisterForm() {
           <button
             type="button"
             onClick={() => setHealthCheckAttempt(attempt => attempt + 1)}
-            className="mt-3 rounded-full bg-amber-900 px-4 py-2 font-semibold text-white transition hover:bg-amber-800"
+            className="mt-3 rounded-full bg-teal-700 px-4 py-2 font-semibold text-white transition hover:bg-teal-800"
           >
             Check again
           </button>
@@ -126,15 +126,15 @@ export function RegisterForm() {
       )}
 
       <fieldset className="space-y-3">
-        <legend className="font-semibold">Choose your account type</legend>
+        <legend className="font-semibold text-gray-900">Choose your account type</legend>
         <div className="grid gap-3 sm:grid-cols-3">
-          <button type="button" aria-pressed={selectedRole === "CUSTOMER"} onClick={() => { setValue("role", "CUSTOMER"); setError(null); }} className={`rounded-xl border-2 p-3 text-left text-sm ${selectedRole === "CUSTOMER" ? "border-teal-600 bg-teal-50" : "border-gray-200"}`}>
-            <strong className="block">Customer</strong><span>Book services</span>
+          <button type="button" aria-pressed={selectedRole === "CUSTOMER"} onClick={() => { setValue("role", "CUSTOMER"); setError(null); }} className={`rounded-xl border-2 p-3 text-left text-sm transition ${selectedRole === "CUSTOMER" ? "border-teal-700 bg-teal-50" : "border-gray-200 bg-white hover:border-gray-300"}`}>
+            <strong className="block">Customer</strong><span className="text-gray-600">Book services</span>
           </button>
-          <button type="button" aria-pressed={selectedRole === "TECHNICIAN"} onClick={() => { setValue("role", "TECHNICIAN"); setError(null); }} className={`rounded-xl border-2 p-3 text-left text-sm ${selectedRole === "TECHNICIAN" ? "border-teal-600 bg-teal-50" : "border-gray-200"}`}>
-            <strong className="block">Technician</strong><span>Apply for approval</span>
+          <button type="button" aria-pressed={selectedRole === "TECHNICIAN"} onClick={() => { setValue("role", "TECHNICIAN"); setError(null); }} className={`rounded-xl border-2 p-3 text-left text-sm transition ${selectedRole === "TECHNICIAN" ? "border-teal-700 bg-teal-50" : "border-gray-200 bg-white hover:border-gray-300"}`}>
+            <strong className="block">Technician</strong><span className="text-gray-600">Apply for approval</span>
           </button>
-          <Link href="/admin-access" className="rounded-xl border-2 border-gray-200 p-3 text-left text-sm hover:border-teal-600"><strong className="block">Admin</strong><span>Secure owner setup</span></Link>
+          <Link href="/admin-access" className="rounded-xl border-2 border-gray-200 bg-white p-3 text-left text-sm transition hover:border-teal-700"><strong className="block">Admin</strong><span className="text-gray-600">Secure owner setup</span></Link>
         </div>
       </fieldset>
 
@@ -142,16 +142,18 @@ export function RegisterForm() {
         <FormField label="First Name" error={errors.firstName?.message}>
           <Input
             placeholder="First name"
+            autoComplete="given-name"
             {...register("firstName")}
-            className="h-12 bg-gray-50 border-gray-200"
+            className="h-12 border-gray-200 bg-white"
           />
         </FormField>
 
         <FormField label="Last Name" error={errors.lastName?.message}>
           <Input
             placeholder="Last name"
+            autoComplete="family-name"
             {...register("lastName")}
-            className="h-12 bg-gray-50 border-gray-200"
+            className="h-12 border-gray-200 bg-white"
           />
         </FormField>
       </div>
@@ -160,8 +162,9 @@ export function RegisterForm() {
         <Input
           type="email"
           placeholder="Enter your email"
+          autoComplete="email"
           {...register("email")}
-          className="h-12 bg-gray-50 border-gray-200"
+          className="h-12 border-gray-200 bg-white"
         />
       </FormField>
 
@@ -172,23 +175,25 @@ export function RegisterForm() {
           autoComplete="tel"
           placeholder="01XXXXXXXXX"
           {...register("phone")}
-          className="h-12 bg-gray-50 border-gray-200"
+          className="h-12 border-gray-200 bg-white"
         />
       </FormField>
 
       <FormField label="Password" error={errors.password?.message}>
         <PasswordInput
           placeholder="Create a password"
+          autoComplete="new-password"
           {...register("password")}
-          className="h-12 bg-gray-50 border-gray-200"
+          className="h-12 border-gray-200 bg-white"
         />
       </FormField>
 
       <FormField label="Confirm Password" error={errors.confirmPassword?.message}>
         <PasswordInput
           placeholder="Confirm your password"
+          autoComplete="new-password"
           {...register("confirmPassword")}
-          className="h-12 bg-gray-50 border-gray-200"
+          className="h-12 border-gray-200 bg-white"
         />
       </FormField>
 
@@ -215,7 +220,7 @@ export function RegisterForm() {
       </p>
 
       <div className="space-y-2">
-        <label className="flex items-start gap-3 cursor-pointer">
+        <label className="flex cursor-pointer items-start gap-3">
           <input
             type="checkbox"
             {...register("acceptTerms")}
@@ -223,11 +228,11 @@ export function RegisterForm() {
           />
           <span className="text-sm text-gray-600">
             I agree to the{" "}
-            <Link href="/terms" className="text-primary font-semibold hover:underline">
+            <Link href="/terms" className="font-semibold text-primary hover:underline">
               Terms of Service
             </Link>{" "}
             and{" "}
-            <Link href="/privacy" className="text-primary font-semibold hover:underline">
+            <Link href="/privacy" className="font-semibold text-primary hover:underline">
               Privacy Policy
             </Link>
           </span>
@@ -239,7 +244,7 @@ export function RegisterForm() {
 
       <Button
         type="submit"
-        className="w-full h-12 text-base font-semibold rounded-full"
+        className="h-12 w-full rounded-full text-base font-semibold"
         disabled={isSubmitting || authAvailability !== "ready"}
       >
         {isSubmitting ? "Creating account..." : authAvailability === "checking" ? "Checking service..." : selectedRole === "TECHNICIAN" ? "Submit technician application" : "Create customer account"}
@@ -247,7 +252,7 @@ export function RegisterForm() {
 
       <p className="text-center text-sm text-gray-600">
         Already have an account?{" "}
-        <Link href="/login" className="text-primary font-semibold hover:underline">
+        <Link href="/login" className="font-semibold text-primary hover:underline">
           Sign in
         </Link>
       </p>
