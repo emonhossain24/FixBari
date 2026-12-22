@@ -13,20 +13,25 @@ import { FormField } from "@/components/ui/form-field";
 export function RegisterForm() {
   const [error, setError] = useState<string | null>(null);
   const [authAvailability, setAuthAvailability] = useState<"checking" | "ready" | "offline">("checking");
+  const [healthCheckAttempt, setHealthCheckAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    setAuthAvailability("checking");
+    setError(null);
+
     fetch("/api/auth/health", { cache: "no-store", signal: controller.signal })
       .then(response => {
         if (!controller.signal.aborted) {
           setAuthAvailability(response.ok ? "ready" : "offline");
+          if (response.ok) setError(null);
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) setAuthAvailability("offline");
       });
     return () => controller.abort();
-  }, []);
+  }, [healthCheckAttempt]);
 
   const { register: registerUser } = useAuth();
 
@@ -86,12 +91,23 @@ export function RegisterForm() {
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
       {authAvailability === "offline" && (
         <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          Account creation is temporarily unavailable because the authentication service is not connected.
-          No account has been created and no password has been saved. Please try again once the service is restored.
+          <p>
+            Account creation is temporarily unavailable because the authentication service is not connected.
+            No account has been created and no password has been saved. Please try again once the service is restored.
+          </p>
+          <button
+            type="button"
+            onClick={() => setHealthCheckAttempt(attempt => attempt + 1)}
+            className="mt-3 rounded-full bg-amber-900 px-4 py-2 font-semibold text-white transition hover:bg-amber-800"
+          >
+            Check again
+          </button>
         </div>
       )}
       {authAvailability === "checking" && (
-        <p role="status" className="text-sm text-gray-500">Checking account service availability...</p>
+        <p role="status" className="text-sm text-gray-500">
+          Starting the account service. If it has been idle, this can take up to a minute.
+        </p>
       )}
       {error && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
