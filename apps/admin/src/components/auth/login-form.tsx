@@ -27,7 +27,7 @@ export function LoginForm() {
       try {
         const signal = AbortSignal.any([
           controller.signal,
-          AbortSignal.timeout(18000),
+          AbortSignal.timeout(28000),
         ]);
         const response = await fetch("/api/auth/health", {
           cache: "no-store",
