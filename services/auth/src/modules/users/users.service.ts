@@ -1,6 +1,7 @@
 import { Injectable, ConflictException, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import { UserRole } from "@local-services/database";
+import { getOwnerAdminEmail } from "../auth/owner-config";
 
 interface CreateUserDto {
   email: string;
@@ -16,46 +17,71 @@ export class UsersService {
   constructor(private prisma: PrismaService) {}
 
   async findByEmail(email: string) {
-    return this.prisma.authUser.findUnique({
-      where: { email },
-    });
+    return this.prisma.authUser.findUnique({ where: { email } });
   }
 
   async findById(id: string) {
-    return this.prisma.authUser.findUnique({
-      where: { id },
-    });
+    return this.prisma.authUser.findUnique({ where: { id } });
   }
 
   async listPublicDirectory() {
     return this.prisma.authUser.findMany({
-      select:{id:true,customerNumber:true,email:true,firstName:true,lastName:true,phone:true,role:true,isActive:true,createdAt:true,emailVerified:true},
-      orderBy:{createdAt:"desc"},take:200,
+      select: {
+        id: true,
+        customerNumber: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+        emailVerified: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 200,
     });
   }
 
-  async updateMyPublicProfile(id:string, data:Record<string,string>) {
-    // Explicit property names avoid unintended Prisma data updates.
+  async updateMyPublicProfile(id: string, data: Record<string, string>) {
     const update = {
-      ...(data.firstName !== undefined && {firstName:data.firstName}),
-      ...(data.lastName !== undefined && {lastName:data.lastName}),
-      ...(data.phone !== undefined && {phone:data.phone}),
-      ...(data.address !== undefined && {address:data.address}),
-      ...(data.area !== undefined && {area:data.area}),
-      ...(data.city !== undefined && {city:data.city}),
-      ...(data.division !== undefined && {division:data.division}),
-      ...(data.postalCode !== undefined && {postalCode:data.postalCode}),
+      ...(data.firstName !== undefined && { firstName: data.firstName }),
+      ...(data.lastName !== undefined && { lastName: data.lastName }),
+      ...(data.phone !== undefined && { phone: data.phone }),
+      ...(data.address !== undefined && { address: data.address }),
+      ...(data.area !== undefined && { area: data.area }),
+      ...(data.city !== undefined && { city: data.city }),
+      ...(data.division !== undefined && { division: data.division }),
+      ...(data.postalCode !== undefined && { postalCode: data.postalCode }),
     };
-    return this.prisma.authUser.update({where:{id},data:update,select:{id:true,customerNumber:true,email:true,firstName:true,lastName:true,phone:true,address:true,area:true,city:true,division:true,postalCode:true,emailVerified:true,createdAt:true}});
+    return this.prisma.authUser.update({
+      where: { id },
+      data: update,
+      select: {
+        id: true,
+        customerNumber: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        address: true,
+        area: true,
+        city: true,
+        division: true,
+        postalCode: true,
+        emailVerified: true,
+        createdAt: true,
+      },
+    });
   }
 
-  async setActiveStatus(id:string,isActive:boolean) {
+  async setActiveStatus(id: string, isActive: boolean) {
     if (!isActive) {
       const target = await this.prisma.authUser.findUnique({
-        where: { id }, select: { email: true, role: true },
+        where: { id },
+        select: { email: true, role: true },
       });
-      const ownerEmail = (process.env.OWNER_ADMIN_EMAIL || "").trim().toLowerCase();
-      if (target?.email.toLowerCase() === ownerEmail && ownerEmail) {
+      if (target?.email.toLowerCase() === getOwnerAdminEmail()) {
         throw new ConflictException("Owner account cannot be suspended");
       }
       if (target?.role === UserRole.ADMIN) {
@@ -67,21 +93,33 @@ export class UsersService {
         }
       }
     }
+
     const updated = await this.prisma.authUser.updateMany({
-      where:{id},data:{isActive}
+      where: { id },
+      data: { isActive },
     });
     if (updated.count !== 1) return null;
-    if (!isActive) await this.prisma.authSession.deleteMany({where:{userId:id}});
-    return this.prisma.authUser.findUnique({where:{id},select:{id:true,isActive:true}});
+    if (!isActive) {
+      await this.prisma.authSession.deleteMany({ where: { userId: id } });
+    }
+    return this.prisma.authUser.findUnique({
+      where: { id },
+      select: { id: true, isActive: true },
+    });
   }
 
   async getTechnicianApplication(userId: string) {
     return this.prisma.technicianApplication.findUnique({
       where: { userId },
       select: {
-        id: true, technicianNumber: true, status: true,
-        serviceAreas: true, specializations: true,
-        experience: true, createdAt: true, reviewedAt: true,
+        id: true,
+        technicianNumber: true,
+        status: true,
+        serviceAreas: true,
+        specializations: true,
+        experience: true,
+        createdAt: true,
+        reviewedAt: true,
       },
     });
   }
@@ -91,18 +129,38 @@ export class UsersService {
       take: 200,
       orderBy: { createdAt: "desc" },
       select: {
-        id: true, technicianNumber: true, status: true, serviceAreas: true,
-        specializations: true, experience: true, createdAt: true, reviewedAt: true,
-        user: { select: { id: true, firstName: true, lastName: true,
-          email: true, phone: true, isActive: true, role: true } },
+        id: true,
+        technicianNumber: true,
+        status: true,
+        serviceAreas: true,
+        specializations: true,
+        experience: true,
+        createdAt: true,
+        reviewedAt: true,
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            isActive: true,
+            role: true,
+          },
+        },
       },
     });
   }
 
-  async reviewTechnicianApplication(id: string, decision: "APPROVED" | "REJECTED", adminId: string) {
+  async reviewTechnicianApplication(
+    id: string,
+    decision: "APPROVED" | "REJECTED",
+    adminId: string
+  ) {
     return this.prisma.$transaction(async tx => {
       const application = await tx.technicianApplication.findUnique({
-        where: { id }, include: { user: true },
+        where: { id },
+        include: { user: true },
       });
       if (!application) throw new NotFoundException("Technician application not found");
       if (application.status !== "PENDING") {
@@ -111,12 +169,14 @@ export class UsersService {
       if (!application.user.isActive || application.user.role !== UserRole.CUSTOMER) {
         throw new ConflictException("Applicant account is not eligible");
       }
-      // Conditional update prevents concurrent approvals and duplicate promotions.
+
       const changed = await tx.technicianApplication.updateMany({
         where: { id, status: "PENDING" },
         data: { status: decision, reviewedBy: adminId, reviewedAt: new Date() },
       });
-      if (changed.count !== 1) throw new ConflictException("Application was already reviewed");
+      if (changed.count !== 1) {
+        throw new ConflictException("Application was already reviewed");
+      }
 
       if (decision === "APPROVED") {
         await tx.authUser.update({
@@ -132,16 +192,21 @@ export class UsersService {
             specializations: application.specializations,
             serviceAreas: application.serviceAreas,
             verificationStatus: "VERIFIED",
-            // Admin enables job availability only after reviewing service areas.
             isAvailable: false,
           },
         });
-        // Force new login with a freshly minted TECHNICIAN token.
+        // The applicant must sign in again with a fresh TECHNICIAN session.
         await tx.authSession.deleteMany({ where: { userId: application.userId } });
       }
+
       return tx.technicianApplication.findUnique({
         where: { id },
-        select: { id: true, technicianNumber: true, status: true, reviewedAt: true },
+        select: {
+          id: true,
+          technicianNumber: true,
+          status: true,
+          reviewedAt: true,
+        },
       });
     });
   }
@@ -160,9 +225,6 @@ export class UsersService {
   }
 
   async update(id: string, data: Partial<CreateUserDto>) {
-    return this.prisma.authUser.update({
-      where: { id },
-      data,
-    });
+    return this.prisma.authUser.update({ where: { id }, data });
   }
 }
