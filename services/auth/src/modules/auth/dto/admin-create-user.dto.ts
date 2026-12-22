@@ -34,7 +34,7 @@ export class AdminCreateUserDto {
   lastName: string;
 
   @IsString()
-  @Matches(/^(?:\\+8801|01)[3-9]\\d{8}$/, {
+  @Matches(/^(?:\+8801|01)[3-9]\d{8}$/, {
     message: "Enter a valid Bangladeshi mobile number",
   })
   phone: string;
