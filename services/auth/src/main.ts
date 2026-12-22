@@ -24,10 +24,6 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // Health check endpoint for Railway
-  app.getHttpAdapter().getInstance().get('/api/auth/health', (_req: unknown, res: { json: (data: unknown) => void }) => {
-    res.json({ status: 'healthy', service: 'auth', timestamp: new Date().toISOString() });
-  });
 
   const port = process.env.PORT || 3001;
   await app.listen(port);
