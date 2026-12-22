@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-// The Admin portal proxies only to its configured authentication backend.
+// The Technician portal proxies only to its configured authentication backend.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -140,7 +140,7 @@ async function proxy(request: NextRequest, context: RouteContext) {
     }
   }
 
-  return unavailable("starting");
+  return unavailable();
 }
 
 export async function GET(request: NextRequest, context: RouteContext) {
