@@ -99,19 +99,9 @@ async function proxy(request: NextRequest, context: RouteContext) {
         signal: AbortSignal.timeout(12_000),
       });
 
-      if (upstream.status >= 300 && upstream.status < 400) {
-        return NextResponse.json(
-          {
-            code: "AUTH_GATEWAY_ERROR",
-            message:
-              "The authentication service returned an unexpected redirect.",
-          },
-          { status: 502, headers: { "Cache-Control": "no-store" } }
-        );
-      }
-
       const type = upstream.headers.get("content-type") || "";
       const isJson = type.toLowerCase().includes("application/json");
+      const isRedirect = upstream.status >= 300 && upstream.status < 400;
       const renderHasNoRunningInstance =
         upstream.headers.get("x-render-routing") === "no-server";
       const shouldRetryHealthCheck =
@@ -119,23 +109,33 @@ async function proxy(request: NextRequest, context: RouteContext) {
         attempt < maxAttempts &&
         (upstream.status >= 500 ||
           renderHasNoRunningInstance ||
-          (!isJson && upstream.status === 200));
+          isRedirect ||
+          !isJson);
 
-      // Render's free-tier wake-up page is HTML, not the JSON health response.
-      // Retry only safe GET health checks; never replay a registration or login.
+      // Render can serve an HTML startup page (including a non-JSON 404/503)
+      // while a free instance wakes. Retry only this safe GET health check.
+      // Never replay registration or login requests.
       if (shouldRetryHealthCheck) {
         await waitBeforeRetry();
         continue;
       }
 
-      if (!isJson) {
+      if (isRedirect || !isJson) {
         return NextResponse.json(
           {
             code: "AUTH_GATEWAY_ERROR",
             message:
               "The authentication service did not return a valid API response. Please try again later.",
+            upstreamStatus: upstream.status,
+            upstreamContentType: type || "unknown",
           },
-          { status: 502, headers: { "Cache-Control": "no-store" } }
+          {
+            status: 502,
+            headers: {
+              "Cache-Control": "no-store",
+              "Retry-After": "20",
+            },
+          }
         );
       }
 
