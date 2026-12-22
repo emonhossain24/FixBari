@@ -8,6 +8,11 @@ const inter = Inter({ subsets: ["latin"] });
 export const metadata: Metadata = {
   title: "Technician Portal - FixBari",
   description: "Technician dashboard for FixBari",
+  icons: {
+    icon: "/logo-mark.webp",
+    shortcut: "/logo-mark.webp",
+    apple: "/logo-mark.webp",
+  },
 };
 
 export default function RootLayout({
