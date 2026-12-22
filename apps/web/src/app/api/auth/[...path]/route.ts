@@ -104,6 +104,26 @@ async function proxy(request: NextRequest, context: RouteContext) {
       const isRedirect = upstream.status >= 300 && upstream.status < 400;
       const renderHasNoRunningInstance =
         upstream.headers.get("x-render-routing") === "no-server";
+
+      // Respect upstream rate limits instead of amplifying them with retries.
+      if (upstream.status === 429) {
+        return NextResponse.json(
+          {
+            code: "AUTH_SERVICE_RATE_LIMITED",
+            message:
+              "The authentication service is temporarily rate-limiting requests. Please wait before trying again.",
+            upstreamStatus: 429,
+          },
+          {
+            status: 429,
+            headers: {
+              "Cache-Control": "no-store",
+              "Retry-After": upstream.headers.get("retry-after") || "60",
+            },
+          }
+        );
+      }
+
       const shouldRetryHealthCheck =
         isHealthCheck &&
         attempt < maxAttempts &&
