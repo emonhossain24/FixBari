@@ -12,7 +12,6 @@ export default function ForgotPasswordPage() {
     <AuthLayout
       title="Forgot Password?"
       subtitle="No worries, we'll send you reset instructions"
-      showImage={false}
     >
       <ForgotPasswordForm />
     </AuthLayout>
